@@ -65,7 +65,8 @@ export const STONE_META = Object.fromEntries(STONE_TYPES.map((s) => [s.key, s]))
 >;
 
 export const DEFAULT_RATES: Rates = {
-  metalPerGram: { silver: 9, "10k": 94, "14k": 125, "18k": 155, platinum: 160 },
+  // Change Metal Rates - 29 Nov 2026
+  metalPerGram: { silver: 9, "10k": 78, "14k": 105, "18k": 132, platinum: 160 },
   stones: {
     lab: {
       center: { "0.50": 70, "1.00": 140, "2.00": 275, "3.00": 410, "4.00": 600, "5.00": 710 },
@@ -88,7 +89,7 @@ export const DEFAULT_RATES: Rates = {
 
 export const DEFAULT_PARAMS: PricingParams = {
   discount: 40,
-  marketplaceFee: 10,
+  marketplaceFee: 12,
   targetProfit: 50,
 };
 
