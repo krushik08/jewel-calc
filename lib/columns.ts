@@ -93,6 +93,15 @@ export const RING_COLUMNS: RingColumn[] = [
     csv: (r) => r.cost.total.toFixed(2),
   },
   {
+    id: "shipping",
+    header: "Shipping",
+    ownerOnly: false,
+    tone: "cost",
+    align: "right",
+    display: (r) => formatUSD(r.price.shipping),
+    csv: (r) => r.price.shipping.toFixed(2),
+  },
+  {
     id: "sell",
     header: "Sell Price",
     ownerOnly: false,

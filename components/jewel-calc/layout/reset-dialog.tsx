@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, Layers, RotateCcw, Sparkles, Trash2 } from "lucide-react";
+import { AlertTriangle, Layers, RotateCcw, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -18,19 +18,16 @@ import { usePricingStore } from "@/store/pricing-store";
 export function ResetDialog() {
   const [open, setOpen] = useState(false);
 
-  const ringsCount = usePricingStore((s) => s.rings.length);
   const singleDraft = usePricingStore((s) => s.singleDraft);
   const multipleDraft = usePricingStore((s) => s.multipleDraft);
 
   const resetAll = usePricingStore((s) => s.resetAll);
-  const clearRings = usePricingStore((s) => s.clearRings);
   const resetSingleDraft = usePricingStore((s) => s.resetSingleDraft);
   const resetMultipleDraft = usePricingStore((s) => s.resetMultipleDraft);
   const resetRates = usePricingStore((s) => s.resetRates);
   const resetParams = usePricingStore((s) => s.resetParams);
 
   const hasSingleDraft =
-    Boolean(singleDraft.name) ||
     Boolean(singleDraft.grams) ||
     singleDraft.centerSize !== "none" ||
     Boolean(singleDraft.sideCarats);
@@ -47,12 +44,6 @@ export function ResetDialog() {
     resetAll();
     setOpen(false);
     toast.success("Calculator reset to factory defaults");
-  };
-
-  const handleClearTable = () => {
-    clearRings();
-    setOpen(false);
-    toast.success("Pricing table cleared");
   };
 
   const handleClearForms = () => {
@@ -92,25 +83,18 @@ export function ResetDialog() {
             <div>
               <DialogTitle className="text-xl">Reset Calculator</DialogTitle>
               <DialogDescription>
-                Restore calculator back to defaults or clear specific sections.
+                Restore calculator back to defaults or clear form inputs.
               </DialogDescription>
             </div>
           </div>
         </DialogHeader>
 
-        <div className="my-2 space-y-3 rounded-lg border bg-muted/40 p-3 text-xs">
-          <p className="font-semibold text-foreground">Current Status:</p>
-          <div className="grid grid-cols-2 gap-2 text-muted-foreground">
-            <div className="flex items-center justify-between rounded bg-card px-2.5 py-1.5 border">
-              <span>Items in Table:</span>
-              <span className="font-semibold text-foreground">{ringsCount}</span>
-            </div>
-            <div className="flex items-center justify-between rounded bg-card px-2.5 py-1.5 border">
-              <span>Draft Inputs:</span>
-              <span className="font-semibold text-foreground">
-                {hasAnyDraft ? "Active" : "Clean"}
-              </span>
-            </div>
+        <div className="my-2 space-y-2 rounded-lg border bg-muted/40 p-3 text-xs">
+          <div className="flex items-center justify-between rounded bg-card px-2.5 py-1.5 border">
+            <span className="text-muted-foreground">Draft Inputs:</span>
+            <span className="font-semibold text-foreground">
+              {hasAnyDraft ? "Active" : "Clean"}
+            </span>
           </div>
         </div>
 
@@ -129,34 +113,23 @@ export function ResetDialog() {
               variant="outline"
               size="sm"
               className="justify-start gap-2 h-9 text-xs"
-              disabled={ringsCount === 0}
-              onClick={handleClearTable}
-            >
-              <Trash2 className="size-3.5 text-muted-foreground" />
-              Clear Table Only ({ringsCount})
-            </Button>
-
-            <Button
-              variant="outline"
-              size="sm"
-              className="justify-start gap-2 h-9 text-xs"
               disabled={!hasAnyDraft}
               onClick={handleClearForms}
             >
               <RotateCcw className="size-3.5 text-muted-foreground" />
               Clear Form Drafts
             </Button>
-          </div>
 
-          <Button
-            variant="ghost"
-            size="sm"
-            className="w-full justify-start gap-2 h-8 text-xs text-muted-foreground"
-            onClick={handleResetRatesAndSettings}
-          >
-            <Layers className="size-3.5" />
-            Reset Custom Rates & Margins Only
-          </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="justify-start gap-2 h-9 text-xs"
+              onClick={handleResetRatesAndSettings}
+            >
+              <Layers className="size-3.5 text-muted-foreground" />
+              Reset Rates & Margins
+            </Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>

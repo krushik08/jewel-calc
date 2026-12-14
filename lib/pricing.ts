@@ -19,8 +19,9 @@ export function calcCost(ring: RingDraft, rates: Rates): CostBreakdown {
 }
 
 /**
- * Sell = cost × (1 + profit) ÷ (1 − fee)   → after the marketplace fee you keep cost + profit
- * MRP  = sell ÷ (1 − discount)             → listed price that "discounts" down to sell
+ * Value = cost × (1 + profit) + shipping
+ * Sell  = Value ÷ (1 − fee)        → after the marketplace fee you keep cost + profit + shipping
+ * MRP   = Sell ÷ (1 − discount)    → listed price that "discounts" down to sell
  */
 export function getMultipliers({ discount, marketplaceFee, targetProfit }: PricingParams) {
   const sell = (1 + targetProfit / 100) / (1 - marketplaceFee / 100);
@@ -28,15 +29,18 @@ export function getMultipliers({ discount, marketplaceFee, targetProfit }: Prici
   return { sell, mrp };
 }
 
-export function calcPrice(cost: number, params: PricingParams): PriceBreakdown {
-  const m = getMultipliers(params);
-  const sell = cost * m.sell;
-  const mrp = cost * m.mrp;
+export function calcPrice(cost: number, params: PricingParams, shipping = 0): PriceBreakdown {
+  if (cost <= 0) {
+    return { shipping: 0, sell: 0, mrp: 0, fee: 0, receive: 0, profit: 0, profitOnCost: 0 };
+  }
+  const value = cost * (1 + params.targetProfit / 100) + shipping;
+  const sell = value / (1 - params.marketplaceFee / 100);
+  const mrp = sell / (1 - params.discount / 100);
   const fee = sell * (params.marketplaceFee / 100);
   const receive = sell - fee;
-  const profit = receive - cost;
-  const profitOnCost = cost > 0 ? (profit / cost) * 100 : 0;
-  return { sell, mrp, fee, receive, profit, profitOnCost };
+  const profit = receive - cost - shipping;
+  const profitOnCost = (profit / cost) * 100;
+  return { shipping, sell, mrp, fee, receive, profit, profitOnCost };
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -68,7 +72,8 @@ const ALL_METALS: MetalKey[] = ["silver", "10k", "14k", "18k", "platinum"];
 export function calcAllMetalsComparison(
   baseDraft: Omit<RingDraft, "metal"> & { baseMetal: MetalKey },
   rates: Rates,
-  params: PricingParams
+  params: PricingParams,
+  shipping = 0
 ): MetalComparisonRow[] {
   return ALL_METALS.map((metal) => {
     const grams = convertMetalWeight(baseDraft.grams, baseDraft.baseMetal, metal);
@@ -78,7 +83,7 @@ export function calcAllMetalsComparison(
       grams,
     };
     const cost = calcCost(draft, rates);
-    const price = calcPrice(cost.total, params);
+    const price = calcPrice(cost.total, params, shipping);
     return {
       metal,
       label: METAL_LABEL[metal],

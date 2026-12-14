@@ -1,34 +1,30 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
-import { Gem, Lock, LogOut, Sparkles } from "lucide-react";
+import { Gem, Lock, LogOut } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PinDialog } from "@/components/jewel-calc/owner/pin-dialog";
 import { ResetDialog } from "@/components/jewel-calc/layout/reset-dialog";
+import { STONE_CATEGORIES, STONE_CATEGORY_LIST, STONE_META } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { usePricingStore } from "@/store/pricing-store";
+import type { StoneCategory } from "@/types/pricing";
 
-export function AppHeader() {
+export function AppHeader({ category }: { category: StoneCategory }) {
   const isOwner = usePricingStore((s) => s.isOwner);
   const logout = usePricingStore((s) => s.logout);
-  const appVersion = usePricingStore((s) => s.appVersion);
-  const setAppVersion = usePricingStore((s) => s.setAppVersion);
   const [pinOpen, setPinOpen] = useState(false);
+
+  const activeCategory = STONE_CATEGORIES[category];
 
   return (
     <header className="flex flex-wrap items-center justify-between gap-4 border-b pb-5 print:hidden">
       <div className="flex items-center gap-3">
-        <div
-          className={cn(
-            "flex size-11 items-center justify-center rounded-xl text-primary-foreground shadow-md transition-all",
-            appVersion === "v2"
-              ? "bg-gradient-to-br from-primary via-[oklch(0.68_0.21_50)] to-amber-500 shadow-primary/30"
-              : "bg-gradient-to-br from-primary to-[oklch(0.72_0.14_300)] shadow-primary/25"
-          )}
-        >
+        <div className="flex size-11 items-center justify-center rounded-xl bg-gradient-to-br from-primary via-[oklch(0.68_0.21_50)] to-amber-500 text-primary-foreground shadow-md shadow-primary/30 transition-all">
           <Gem className="size-5" />
         </div>
         <div>
@@ -36,61 +32,56 @@ export function AppHeader() {
             <h1 className="font-display text-2xl leading-none sm:text-3xl">Jewel Calc</h1>
             <Badge
               variant="outline"
-              className={cn(
-                "text-[10px] font-bold px-1.5 py-0",
-                appVersion === "v2"
-                  ? "border-primary/40 bg-primary/10 text-primary"
-                  : "border-purple-300 bg-purple-50 text-purple-700"
-              )}
+              className="border-primary/40 bg-primary/10 px-1.5 py-0 text-[10px] font-bold text-primary"
             >
-              {appVersion === "v2" ? "V2 Pro" : "V1"}
+              {activeCategory.short}
             </Badge>
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">From cost to MRP, in seconds.</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {activeCategory.label} · From cost to MRP, in seconds.
+          </p>
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        {/* Version Switcher */}
-        <div className="flex items-center rounded-lg border border-border/80 bg-muted/50 p-0.5 shadow-xs">
-          <button
-            type="button"
-            onClick={() => {
-              setAppVersion("v1");
-              toast("Switched to V1 (Classic Purple)");
-            }}
-            className={cn(
-              "flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer",
-              appVersion === "v1"
-                ? "bg-card text-foreground shadow-xs border"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-            title="Switch to V1 (Classic Purple)"
-          >
-            <span className="size-2 rounded-full bg-purple-500" />
-            <span>V1</span>
-            <span className="hidden sm:inline text-[10px] text-muted-foreground font-normal">Classic</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setAppVersion("v2");
-              toast.success("Switched to V2 (Sunset Orange Edition)");
-            }}
-            className={cn(
-              "flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer",
-              appVersion === "v2"
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-            title="Switch to V2 (Warm Orange Edition with Clean Multiple Items)"
-          >
-            <Sparkles className="size-3 text-amber-200" />
-            <span>V2</span>
-            <span className="hidden sm:inline text-[10px] opacity-90 font-normal">Orange</span>
-          </button>
-        </div>
+        {/* Stone Category Route Switcher (LGD vs Moissanite) */}
+        <nav
+          aria-label="Stone category"
+          className="flex items-center rounded-lg border border-border/80 bg-muted/50 p-0.5 shadow-xs"
+        >
+          {STONE_CATEGORY_LIST.map((item) => {
+            const isActive = item.key === category;
+            const dotColor = STONE_META[item.defaultStone].colorVar;
+            return (
+              <Link
+                key={item.key}
+                href={item.href}
+                aria-current={isActive ? "page" : undefined}
+                className={cn(
+                  "flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-all",
+                  isActive
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+                title={`Open ${item.label} calculator (${item.href})`}
+              >
+                <span
+                  className={cn("size-2 rounded-full", isActive && "ring-1 ring-white/70")}
+                  style={{ background: dotColor }}
+                />
+                <span>{item.short}</span>
+                <span
+                  className={cn(
+                    "hidden sm:inline text-[10px] font-normal",
+                    isActive ? "opacity-90" : "text-muted-foreground"
+                  )}
+                >
+                  {item.key === "lgd" ? "Lab Diamond" : "Moiss."}
+                </span>
+              </Link>
+            );
+          })}
+        </nav>
 
         <ResetDialog />
 

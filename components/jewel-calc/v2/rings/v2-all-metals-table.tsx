@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, Gem, Plus, Sparkles } from "lucide-react";
+import { Copy, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -22,18 +22,12 @@ import { usePricingStore } from "@/store/pricing-store";
 interface V2AllMetalsTableProps {
   rows: MetalComparisonRow[];
   selectedMetal?: string;
-  onSelectMetal?: (metal: string) => void;
-  onAddSingle?: (row: MetalComparisonRow) => void;
-  onAddAll?: () => void;
   itemName?: string;
 }
 
 export function V2AllMetalsTable({
   rows,
   selectedMetal,
-  onSelectMetal,
-  onAddSingle,
-  onAddAll,
   itemName = "Item",
 }: V2AllMetalsTableProps) {
   const isOwner = usePricingStore((s) => s.isOwner);
@@ -73,18 +67,6 @@ export function V2AllMetalsTable({
             <Copy className="size-3.5" />
             <span>Copy All MRPs</span>
           </Button>
-
-          {onAddAll && (
-            <Button
-              type="button"
-              size="sm"
-              onClick={onAddAll}
-              className="h-8 text-xs font-semibold gap-1.5 shadow-xs"
-            >
-              <Plus className="size-3.5" />
-              <span>Add All 5 Metals to Catalog</span>
-            </Button>
-          )}
         </div>
       </div>
 
@@ -101,7 +83,6 @@ export function V2AllMetalsTable({
               <TableHead className="py-2.5 px-3 text-right">Sell Price</TableHead>
               <TableHead className="py-2.5 px-3 text-right">Listed MRP</TableHead>
               {isOwner && <TableHead className="py-2.5 px-3 text-right">Est. Profit</TableHead>}
-              {onAddSingle && <TableHead className="py-2.5 px-3 text-center">Action</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -171,22 +152,6 @@ export function V2AllMetalsTable({
                   {isOwner && (
                     <TableCell className="py-2.5 px-3 text-right font-mono text-xs font-bold text-success">
                       {formatUSD(row.price.profit)}
-                    </TableCell>
-                  )}
-
-                  {/* Add action */}
-                  {onAddSingle && (
-                    <TableCell className="py-2.5 px-3 text-center">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => onAddSingle(row)}
-                        className="h-7 text-xs font-medium hover:text-primary hover:bg-primary/10"
-                        title={`Add ${row.label} variant to catalog`}
-                      >
-                        <Plus className="size-3" /> Add
-                      </Button>
                     </TableCell>
                   )}
                 </TableRow>

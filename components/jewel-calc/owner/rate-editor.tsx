@@ -6,14 +6,15 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RateInput } from "@/components/jewel-calc/owner/rate-input";
-import { CENTER_SIZES, METALS, STONE_TYPES } from "@/lib/constants";
+import { CENTER_SIZES, getCategoryStoneTypes, METALS, STONE_TYPES } from "@/lib/constants";
 import { usePricingStore } from "@/store/pricing-store";
-import type { StoneType } from "@/types/pricing";
+import type { StoneCategory, StoneType } from "@/types/pricing";
 
-export function RateEditor() {
+export function RateEditor({ category }: { category?: StoneCategory }) {
   const rates = usePricingStore((s) => s.rates);
   const setMetalRate = usePricingStore((s) => s.setMetalRate);
   const resetRates = usePricingStore((s) => s.resetRates);
+  const stoneTabs = category ? getCategoryStoneTypes(category) : STONE_TYPES;
 
   return (
     <div className="space-y-3">
@@ -37,7 +38,7 @@ export function RateEditor() {
       <Tabs defaultValue="metal">
         <TabsList className="w-full sm:w-fit">
           <TabsTrigger value="metal">Metal</TabsTrigger>
-          {STONE_TYPES.map((s) => (
+          {stoneTabs.map((s) => (
             <TabsTrigger key={s.key} value={s.key}>
               <span className="size-2 rounded-full" style={{ background: s.colorVar }} />
               {s.short === "LGD" ? "Lab Grown" : s.short}
@@ -60,7 +61,7 @@ export function RateEditor() {
           </RateGrid>
         </TabsContent>
 
-        {STONE_TYPES.map((s) => (
+        {stoneTabs.map((s) => (
           <TabsContent key={s.key} value={s.key}>
             <StoneRates stone={s.key} />
           </TabsContent>

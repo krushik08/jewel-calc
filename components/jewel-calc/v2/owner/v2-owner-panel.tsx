@@ -1,85 +1,49 @@
 "use client";
 
-import { Check, Lock, Percent, ShieldCheck, Sparkles } from "lucide-react";
-import { toast } from "sonner";
+import { ShieldCheck } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
 import { RateEditor } from "@/components/jewel-calc/owner/rate-editor";
-import { PARAM_LIMITS } from "@/lib/constants";
-import { getMultipliers } from "@/lib/pricing";
-import { cn } from "@/lib/utils";
+import { PARAM_LIMITS, SHIPPING_LIMITS, STONE_CATEGORIES } from "@/lib/constants";
+import { calcPrice, getMultipliers } from "@/lib/pricing";
 import { usePricingStore } from "@/store/pricing-store";
-import type { PricingParams } from "@/types/pricing";
+import type { StoneCategory } from "@/types/pricing";
 
-const PROFIT_PRESETS = [
-  { label: "Wholesale (30%)", value: 30 },
-  { label: "Retail Standard (50%)", value: 50 },
-  { label: "D2C Brand (75%)", value: 75 },
-  { label: "Luxury (100%)", value: 100 },
-] as const;
-
-export function V2OwnerPanel() {
+export function V2OwnerPanel({ category }: { category: StoneCategory }) {
   const params = usePricingStore((s) => s.params);
   const setParam = usePricingStore((s) => s.setParam);
+  const shipping = usePricingStore((s) => s.shippingByCategory[category]);
+  const setShipping = usePricingStore((s) => s.setShipping);
   const mult = getMultipliers(params);
-
-  const applyProfitPreset = (val: number) => {
-    setParam("targetProfit", val);
-    toast.success(`Target profit set to ${val}%`);
-  };
+  const sample100 = calcPrice(100, params, shipping);
 
   return (
     <Card className="border-primary/30 bg-gradient-to-b from-accent/30 via-card to-card shadow-lg shadow-primary/5 print:hidden">
       <CardHeader className="pb-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
-              <ShieldCheck className="size-5" />
-            </div>
-            <div>
-              <CardTitle className="text-lg font-bold flex items-center gap-2">
-                Owner Pricing & Margin Control
-                <Badge variant="outline" className="border-primary/40 bg-primary/10 text-primary text-[10px]">
-                  Confidential
-                </Badge>
-              </CardTitle>
-              <CardDescription className="text-xs">
-                Real-time formula multipliers and live wholesale raw material rates
-              </CardDescription>
-            </div>
+        <div className="flex items-center gap-2.5">
+          <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
+            <ShieldCheck className="size-5" />
           </div>
-
-          {/* Quick Margin Presets */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mr-1">
-              Presets:
-            </span>
-            {PROFIT_PRESETS.map((preset) => (
-              <button
-                key={preset.value}
-                type="button"
-                onClick={() => applyProfitPreset(preset.value)}
-                className={cn(
-                  "rounded-md px-2.5 py-1 text-xs font-semibold transition-all",
-                  params.targetProfit === preset.value
-                    ? "bg-primary text-primary-foreground shadow-xs"
-                    : "bg-muted/80 text-muted-foreground hover:bg-muted hover:text-foreground"
-                )}
-              >
-                {preset.label}
-              </button>
-            ))}
+          <div>
+            <CardTitle className="text-lg font-bold flex items-center gap-2">
+              Owner Pricing & Margin Control
+              <Badge variant="outline" className="border-primary/40 bg-primary/10 text-primary text-[10px]">
+                Confidential
+              </Badge>
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Real-time formula multipliers and live wholesale raw material rates
+            </CardDescription>
           </div>
         </div>
       </CardHeader>
 
       <CardContent className="space-y-6">
         {/* Sliders Grid */}
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {/* Target Profit */}
           <div className="rounded-xl border bg-card p-4 space-y-3">
             <div className="flex items-center justify-between">
@@ -151,9 +115,33 @@ export function V2OwnerPanel() {
               <span>{PARAM_LIMITS.discount.max}% Max</span>
             </div>
           </div>
+
+          {/* Shipping */}
+          <div className="rounded-xl border bg-card p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Shipping ({STONE_CATEGORIES[category].short})
+              </span>
+              <span className="font-mono text-2xl font-extrabold text-primary">
+                ${shipping}
+              </span>
+            </div>
+            <Slider
+              value={[shipping]}
+              min={SHIPPING_LIMITS.min}
+              max={SHIPPING_LIMITS.max}
+              step={SHIPPING_LIMITS.step}
+              onValueChange={([v]) => setShipping(category, v)}
+              aria-label="Shipping cost"
+            />
+            <div className="flex justify-between text-[10px] text-muted-foreground">
+              <span>${SHIPPING_LIMITS.min} Min</span>
+              <span>${SHIPPING_LIMITS.max} Max</span>
+            </div>
+          </div>
         </div>
 
-        {/* Live Multipliers & Pricing Formula Formula Breakdown */}
+        {/* Live Multipliers & Pricing Formula Breakdown */}
         <div className="grid gap-3 sm:grid-cols-3 rounded-xl bg-accent/40 border border-primary/20 p-4 text-center">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -163,7 +151,8 @@ export function V2OwnerPanel() {
               {mult.sell.toFixed(3)}×
             </p>
             <p className="text-[11px] text-muted-foreground mt-0.5">
-              Sell = Cost × {mult.sell.toFixed(3)}
+              Sell = (Cost × {(1 + params.targetProfit / 100).toFixed(2)} + ${shipping}) ÷{" "}
+              {(1 - params.marketplaceFee / 100).toFixed(2)}
             </p>
           </div>
 
@@ -175,7 +164,7 @@ export function V2OwnerPanel() {
               {mult.mrp.toFixed(3)}×
             </p>
             <p className="text-[11px] text-muted-foreground mt-0.5">
-              MRP = Cost × {mult.mrp.toFixed(3)}
+              MRP = Sell ÷ {(1 - params.discount / 100).toFixed(2)}
             </p>
           </div>
 
@@ -184,10 +173,10 @@ export function V2OwnerPanel() {
               Effective Net Margin
             </p>
             <p className="text-xs text-foreground mt-1 leading-relaxed">
-              For every <strong>$100</strong> raw cost, list at{" "}
-              <strong className="text-primary">${(100 * mult.mrp).toFixed(0)}</strong>, sell at{" "}
-              <strong>${(100 * mult.sell).toFixed(0)}</strong>, and take home{" "}
-              <strong className="text-success">${(100 * (1 + params.targetProfit / 100)).toFixed(0)}</strong>.
+              For every <strong>$100</strong> product cost + <strong>${shipping}</strong> shipping,
+              list at <strong className="text-primary">${sample100.mrp.toFixed(0)}</strong>, sell
+              at <strong>${sample100.sell.toFixed(0)}</strong>, and keep{" "}
+              <strong className="text-success">${sample100.profit.toFixed(0)}</strong> net profit.
             </p>
           </div>
         </div>
@@ -195,7 +184,7 @@ export function V2OwnerPanel() {
         <Separator />
 
         {/* Rate Editor */}
-        <RateEditor />
+        <RateEditor category={category} />
       </CardContent>
     </Card>
   );

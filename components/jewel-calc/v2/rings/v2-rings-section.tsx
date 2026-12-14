@@ -38,18 +38,21 @@ import { SectionHeading } from "@/components/jewel-calc/layout/section-heading";
 import { DeleteRingButton } from "@/components/jewel-calc/rings/delete-ring-button";
 import { RingNameCell } from "@/components/jewel-calc/rings/ring-name-cell";
 import { TONE_CLASS, visibleColumns } from "@/lib/columns";
-import { METALS, STONE_META, STONE_TYPES } from "@/lib/constants";
+import { getCategoryStoneTypes, METALS, STONE_CATEGORIES, STONE_META } from "@/lib/constants";
 import { exportRingsCSV } from "@/lib/csv";
 import { cn } from "@/lib/utils";
 import { usePricingStore } from "@/store/pricing-store";
-import type { MetalKey, RingRow, StoneType } from "@/types/pricing";
+import type { MetalKey, RingRow, StoneCategory, StoneType } from "@/types/pricing";
 
 type SortOption = "date-desc" | "name-asc" | "mrp-desc" | "mrp-asc" | "weight-desc" | "weight-asc";
 
-export function V2RingsSection({ rows }: { rows: RingRow[] }) {
+export function V2RingsSection({ rows, category }: { rows: RingRow[]; category: StoneCategory }) {
   const isOwner = usePricingStore((s) => s.isOwner);
   const deleteRings = usePricingStore((s) => s.deleteRings);
   const duplicateRing = usePricingStore((s) => s.duplicateRing);
+
+  const stoneOptions = getCategoryStoneTypes(category);
+  const categoryShort = STONE_CATEGORIES[category].short;
 
   // Filters & Search
   const [search, setSearch] = useState("");
@@ -155,9 +158,11 @@ export function V2RingsSection({ rows }: { rows: RingRow[] }) {
       {/* Heading & Top Actions */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl font-bold tracking-tight">Catalog & Pricing Table</h2>
+          <h2 className="font-display text-2xl font-bold tracking-tight">
+            {categoryShort} Catalog & Pricing Table
+          </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Showing {filteredRows.length} of {rows.length} items
+            Showing {filteredRows.length} of {rows.length} {categoryShort} items
           </p>
         </div>
 
@@ -239,11 +244,11 @@ export function V2RingsSection({ rows }: { rows: RingRow[] }) {
           {/* Stone Type Filter */}
           <Select value={stoneFilter} onValueChange={setStoneFilter}>
             <SelectTrigger className="h-9 text-xs bg-card">
-              <SelectValue placeholder="All Diamond Types" />
+              <SelectValue placeholder={`All ${categoryShort} Stones`} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Diamond Types</SelectItem>
-              {STONE_TYPES.map((s) => (
+              <SelectItem value="all">All {categoryShort} Stones</SelectItem>
+              {stoneOptions.map((s) => (
                 <SelectItem key={s.key} value={s.key}>
                   {s.label}
                 </SelectItem>

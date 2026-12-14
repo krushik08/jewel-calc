@@ -8,7 +8,9 @@ import {
   DEFAULT_MULTIPLE_DRAFT,
   DEFAULT_PARAMS,
   DEFAULT_RATES,
+  DEFAULT_SHIPPING,
   DEFAULT_SINGLE_DRAFT,
+  SHIPPING_LIMITS,
   STORAGE_KEY,
 } from "@/lib/constants";
 import type {
@@ -22,6 +24,7 @@ import type {
   Ring,
   RingDraft,
   SingleItemDraftState,
+  StoneCategory,
   StoneRates,
   StoneType,
 } from "@/types/pricing";
@@ -30,6 +33,7 @@ interface PricingState {
   appVersion: AppVersion;
   rates: Rates;
   params: PricingParams;
+  shippingByCategory: Record<StoneCategory, number>;
   rings: Ring[];
   singleDraft: SingleItemDraftState;
   multipleDraft: MultipleItemsDraftState;
@@ -43,12 +47,14 @@ interface PricingState {
   resetRates: () => void;
 
   setParam: (key: keyof PricingParams, value: number) => void;
+  setShipping: (category: StoneCategory, value: number) => void;
   resetParams: () => void;
 
   addRing: (draft: RingDraft) => void;
   addRings: (drafts: RingDraft[]) => void;
   removeRing: (id: string) => void;
   deleteRings: (ids: string[]) => void;
+  clearRingsByStones: (stones: StoneType[]) => void;
   duplicateRing: (id: string) => void;
   clearRings: () => void;
 
@@ -75,9 +81,20 @@ const cloneMultipleDraft = (): MultipleItemsDraftState => ({
   sides: { ...DEFAULT_MULTIPLE_DRAFT.sides },
 });
 
+const clampShipping = (value: number) =>
+  Math.min(SHIPPING_LIMITS.max, Math.max(SHIPPING_LIMITS.min, Math.round(value)));
+
 type PersistedState = Pick<
   PricingState,
-  "appVersion" | "rates" | "params" | "rings" | "singleDraft" | "multipleDraft" | "activeTab" | "isOwner"
+  | "appVersion"
+  | "rates"
+  | "params"
+  | "shippingByCategory"
+  | "rings"
+  | "singleDraft"
+  | "multipleDraft"
+  | "activeTab"
+  | "isOwner"
 >;
 
 /**
@@ -97,6 +114,12 @@ function migrate(persisted: unknown, fromVersion: number): PersistedState {
       state.rings = state.rings.filter((r: any) => (r.stoneType as string) !== "natural");
     }
   }
+  if (fromVersion < 4 && state.params && state.params.discount === 40) {
+    state.params = { ...state.params, discount: DEFAULT_PARAMS.discount };
+  }
+  if (fromVersion < 5 && state.singleDraft && state.singleDraft.metal === "18k" && !state.singleDraft.grams) {
+    state.singleDraft = { ...state.singleDraft, metal: DEFAULT_SINGLE_DRAFT.metal };
+  }
   return state as PersistedState;
 }
 
@@ -106,6 +129,7 @@ export const usePricingStore = create<PricingState>()(
       appVersion: "v2",
       rates: cloneRates(),
       params: { ...DEFAULT_PARAMS },
+      shippingByCategory: { ...DEFAULT_SHIPPING },
       rings: [],
       singleDraft: cloneSingleDraft(),
       multipleDraft: cloneMultipleDraft(),
@@ -147,7 +171,12 @@ export const usePricingStore = create<PricingState>()(
       resetRates: () => set({ rates: cloneRates() }),
 
       setParam: (key, value) => set((s) => ({ params: { ...s.params, [key]: value } })),
-      resetParams: () => set({ params: { ...DEFAULT_PARAMS } }),
+      setShipping: (category, value) =>
+        set((s) => ({
+          shippingByCategory: { ...s.shippingByCategory, [category]: clampShipping(value) },
+        })),
+      resetParams: () =>
+        set({ params: { ...DEFAULT_PARAMS }, shippingByCategory: { ...DEFAULT_SHIPPING } }),
 
       addRing: (draft) =>
         set((s) => ({ rings: [...s.rings, { ...draft, id: crypto.randomUUID() }] })),
@@ -158,6 +187,8 @@ export const usePricingStore = create<PricingState>()(
       removeRing: (id) => set((s) => ({ rings: s.rings.filter((r) => r.id !== id) })),
       deleteRings: (ids) =>
         set((s) => ({ rings: s.rings.filter((r) => !ids.includes(r.id)) })),
+      clearRingsByStones: (stones) =>
+        set((s) => ({ rings: s.rings.filter((r) => !stones.includes(r.stoneType)) })),
       duplicateRing: (id) =>
         set((s) => {
           const target = s.rings.find((r) => r.id === id);
@@ -197,6 +228,7 @@ export const usePricingStore = create<PricingState>()(
           appVersion: "v2",
           rates: cloneRates(),
           params: { ...DEFAULT_PARAMS },
+          shippingByCategory: { ...DEFAULT_SHIPPING },
           rings: [],
           singleDraft: cloneSingleDraft(),
           multipleDraft: cloneMultipleDraft(),
@@ -208,15 +240,26 @@ export const usePricingStore = create<PricingState>()(
     }),
     {
       name: STORAGE_KEY,
-      version: 3,
+      version: 5,
       migrate,
       storage: createJSONStorage(() => localStorage),
       // Rehydrated manually after mount to avoid SSR hydration mismatch.
       skipHydration: true,
-      partialize: ({ appVersion, rates, params, rings, singleDraft, multipleDraft, activeTab, isOwner }) => ({
+      partialize: ({
         appVersion,
         rates,
         params,
+        shippingByCategory,
+        rings,
+        singleDraft,
+        multipleDraft,
+        activeTab,
+        isOwner,
+      }) => ({
+        appVersion,
+        rates,
+        params,
+        shippingByCategory,
         rings,
         singleDraft,
         multipleDraft,
@@ -228,7 +271,7 @@ export const usePricingStore = create<PricingState>()(
         return {
           ...currentState,
           ...persisted,
-          appVersion: persisted.appVersion === "v1" ? "v1" : "v2",
+          appVersion: "v2",
           rates: {
             metalPerGram: {
               ...DEFAULT_RATES.metalPerGram,
@@ -276,6 +319,12 @@ export const usePricingStore = create<PricingState>()(
           params: {
             ...DEFAULT_PARAMS,
             ...(persisted.params || {}),
+          },
+          shippingByCategory: {
+            lgd: clampShipping(persisted.shippingByCategory?.lgd ?? DEFAULT_SHIPPING.lgd),
+            moissanite: clampShipping(
+              persisted.shippingByCategory?.moissanite ?? DEFAULT_SHIPPING.moissanite
+            ),
           },
           rings: Array.isArray(persisted.rings) ? persisted.rings : [],
           singleDraft: {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { Plus, RotateCcw, Sparkles } from "lucide-react";
+import { RotateCcw, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -18,12 +18,12 @@ import { CopyButton } from "@/components/jewel-calc/copy-button";
 import { V2AllMetalsTable } from "@/components/jewel-calc/v2/rings/v2-all-metals-table";
 import {
   CENTER_SIZES,
-  DEFAULT_SINGLE_DRAFT,
+  getCategoryStoneTypes,
   METAL_LABEL,
   METAL_WEIGHT_FACTOR,
   METALS,
+  resolveStoneForCategory,
   STONE_META,
-  STONE_TYPES,
 } from "@/lib/constants";
 import { formatUSD, toNonNegative, toPlainAmount } from "@/lib/format";
 import {
@@ -31,27 +31,28 @@ import {
   calcCost,
   calcPrice,
   convertMetalWeight,
-  type MetalComparisonRow,
 } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 import { usePricingStore } from "@/store/pricing-store";
-import type { CenterSize, MetalKey, RingDraft, SingleItemDraftState } from "@/types/pricing";
+import type { MetalKey, RingDraft, SingleItemDraftState, StoneCategory, StoneType } from "@/types/pricing";
 
 const NO_CENTER = "none";
 const SIDE_CHIPS = ["0", "0.15", "0.30", "0.50"] as const;
 
-export function V2AddSingleForm() {
+export function V2AddSingleForm({ category }: { category: StoneCategory }) {
   const formId = useId();
   const rates = usePricingStore((s) => s.rates);
   const params = usePricingStore((s) => s.params);
+  const shipping = usePricingStore((s) => s.shippingByCategory[category]);
   const isOwner = usePricingStore((s) => s.isOwner);
-  const addRing = usePricingStore((s) => s.addRing);
-  const addRings = usePricingStore((s) => s.addRings);
   const form = usePricingStore((s) => s.singleDraft);
   const setSingleDraft = usePricingStore((s) => s.setSingleDraft);
   const resetSingleDraft = usePricingStore((s) => s.resetSingleDraft);
 
   const [priceViewMode, setPriceViewMode] = useState<"single" | "all-metals">("all-metals");
+
+  const stoneOptions = getCategoryStoneTypes(category);
+  const activeStone = resolveStoneForCategory(form.stoneType, category);
 
   const update = <K extends keyof SingleItemDraftState>(key: K, value: SingleItemDraftState[K]) =>
     setSingleDraft({ [key]: value });
@@ -67,101 +68,51 @@ export function V2AddSingleForm() {
     }
   };
 
+  const stoneShort = STONE_META[activeStone].short;
+  const centerSize = form.centerSize === NO_CENTER ? null : form.centerSize;
+  const autoBaseName = centerSize ? `${stoneShort} ${centerSize}ct` : `${stoneShort} Band`;
+
   const draft: RingDraft = {
     kind: "single",
-    name: form.name.trim() || "Item",
+    name: autoBaseName,
     metal: form.metal,
     grams: toNonNegative(form.grams),
-    stoneType: form.stoneType,
-    centerSize: form.centerSize === NO_CENTER ? null : form.centerSize,
+    stoneType: activeStone,
+    centerSize,
     sideCarats: toNonNegative(form.sideCarats),
   };
 
   const cost = calcCost(draft, rates);
-  const price = calcPrice(cost.total, params);
+  const price = calcPrice(cost.total, params, shipping);
 
   // Live comparison across all 5 metals
   const allMetals = useMemo(() => {
     return calcAllMetalsComparison(
       {
-        name: form.name.trim() || "Item",
+        name: autoBaseName,
         grams: toNonNegative(form.grams),
-        stoneType: form.stoneType,
-        centerSize: form.centerSize === NO_CENTER ? null : form.centerSize,
+        stoneType: activeStone,
+        centerSize,
         sideCarats: toNonNegative(form.sideCarats),
         baseMetal: form.metal,
         kind: "single",
       },
       rates,
-      params
+      params,
+      shipping
     );
-  }, [form, rates, params]);
+  }, [autoBaseName, centerSize, form.grams, form.sideCarats, form.metal, activeStone, rates, params, shipping]);
 
-  const handleAddAllMetals = () => {
-    if (!form.name.trim()) return toast.error("Please enter an item name");
-    if (toNonNegative(form.grams) <= 0) return toast.error("Please enter metal weight in grams");
-
-    const drafts: RingDraft[] = allMetals.map((m) => ({
-      ...m.draft,
-      name: `${form.name.trim()} (${m.label})`,
-    }));
-
-    addRings(drafts);
-    toast.success(`Added all 5 metal variants to catalog!`);
-  };
-
-  const handleAddSingleMetalVariant = (row: MetalComparisonRow) => {
-    if (!form.name.trim()) return toast.error("Please enter an item name");
-    addRing({
-      ...row.draft,
-      name: `${form.name.trim()} (${row.label})`,
-    });
-    toast.success(`Added ${row.label} variant to catalog!`);
-  };
-
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!form.name.trim()) return toast.error("Please enter an item name");
-    if (draft.grams <= 0) return toast.error("Please enter metal weight in grams");
-
-    addRing({
-      ...draft,
-      name: form.name.trim(),
-    });
-
-    // Keep metal & stone type for rapid repetitive entries
-    setSingleDraft({
-      ...DEFAULT_SINGLE_DRAFT,
-      metal: form.metal,
-      stoneType: form.stoneType,
-    });
-    toast.success("Item added to catalog");
-  };
-
-  const centerRates = rates.stones[form.stoneType].center;
+  const centerRates = rates.stones[activeStone].center;
   const isDirty =
-    Boolean(form.name) ||
     Boolean(form.grams) ||
     form.centerSize !== NO_CENTER ||
     Boolean(form.sideCarats);
 
   return (
     <div className="space-y-6">
-      <form onSubmit={submit} className="space-y-5">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {/* Name */}
-          <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor={`${formId}-name`} className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Item Name / Style Code
-            </Label>
-            <Input
-              id={`${formId}-name`}
-              placeholder="e.g. 18K Emerald Cut Halo Ring"
-              value={form.name}
-              onChange={(e) => update("name", e.target.value)}
-              className="bg-card font-medium"
-            />
-          </div>
+      <form onSubmit={(e) => e.preventDefault()} className="space-y-5">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
 
           {/* Metal Type */}
           <div className="space-y-1.5">
@@ -210,12 +161,12 @@ export function V2AddSingleForm() {
             <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Diamond / Stone Type
             </Label>
-            <Select value={form.stoneType} onValueChange={(v) => update("stoneType", v as any)}>
+            <Select value={activeStone} onValueChange={(v) => update("stoneType", v as StoneType)}>
               <SelectTrigger className="bg-card">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {STONE_TYPES.map((s) => (
+                {stoneOptions.map((s) => (
                   <SelectItem key={s.key} value={s.key}>
                     <div className="flex items-center gap-2">
                       <span className="size-2 rounded-full" style={{ background: s.colorVar }} />
@@ -333,13 +284,10 @@ export function V2AddSingleForm() {
             <V2AllMetalsTable
               rows={allMetals}
               selectedMetal={form.metal}
-              onSelectMetal={(m) => changeMetal(m as MetalKey)}
-              onAddSingle={handleAddSingleMetalVariant}
-              onAddAll={handleAddAllMetals}
-              itemName={form.name || "Item"}
+              itemName={autoBaseName}
             />
           ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 rounded-xl border bg-muted/40 p-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7 rounded-xl border bg-muted/40 p-4">
               <div>
                 <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Metal Cost</span>
                 <p className="font-mono text-sm font-semibold text-foreground">
@@ -360,6 +308,12 @@ export function V2AddSingleForm() {
                   </p>
                 </div>
               )}
+              <div>
+                <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Shipping</span>
+                <p className="font-mono text-sm font-semibold text-foreground">
+                  {cost.total > 0 ? formatUSD(shipping) : "—"}
+                </p>
+              </div>
               <div>
                 <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Sell Price</span>
                 <p className="font-mono text-sm font-semibold text-primary">
@@ -386,8 +340,8 @@ export function V2AddSingleForm() {
         </div>
 
         {/* Action Controls */}
-        <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
-          {isDirty && (
+        {isDirty && (
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
             <Button
               type="button"
               variant="outline"
@@ -399,22 +353,8 @@ export function V2AddSingleForm() {
             >
               <RotateCcw className="size-3.5" /> Clear
             </Button>
-          )}
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleAddAllMetals}
-            className="text-xs font-semibold hover:border-primary/50"
-          >
-            <Sparkles className="size-3.5 text-amber-500" />
-            Add All 5 Metals to Catalog
-          </Button>
-
-          <Button type="submit" className="px-6 font-semibold shadow-md shadow-primary/20">
-            <Plus className="size-4" /> Add {METAL_LABEL[form.metal]} to Catalog
-          </Button>
-        </div>
+          </div>
+        )}
       </form>
     </div>
   );

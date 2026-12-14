@@ -47,6 +47,7 @@ export interface CostBreakdown {
 }
 
 export interface PriceBreakdown {
+  shipping: number;
   sell: number;
   mrp: number;
   fee: number;
@@ -83,6 +84,8 @@ export interface MultipleItemsDraftState {
 }
 
 export type AppVersion = "v1" | "v2";
+
+export type StoneCategory = "lgd" | "moissanite";
 
 export interface V2MultipleVariantItem {
   size: CenterSize;

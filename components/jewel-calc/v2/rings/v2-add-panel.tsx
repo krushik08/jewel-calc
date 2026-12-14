@@ -1,17 +1,15 @@
 "use client";
 
-import { Gem, Layers, Sparkles } from "lucide-react";
+import { Gem, Layers } from "lucide-react";
 
 import { Card, CardContent } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DiscountControl } from "@/components/jewel-calc/rings/discount-control";
 import { V2AddMultipleForm } from "@/components/jewel-calc/v2/rings/v2-add-multiple-form";
 import { V2AddSingleForm } from "@/components/jewel-calc/v2/rings/v2-add-single-form";
 import { usePricingStore } from "@/store/pricing-store";
-import type { ItemKind } from "@/types/pricing";
+import type { ItemKind, StoneCategory } from "@/types/pricing";
 
-export function V2AddPanel() {
+export function V2AddPanel({ category }: { category: StoneCategory }) {
   const activeTab = usePricingStore((s) => s.activeTab);
   const setActiveTab = usePricingStore((s) => s.setActiveTab);
 
@@ -30,10 +28,7 @@ export function V2AddPanel() {
                 className="gap-2 sm:px-6 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground transition-all"
               >
                 <Layers className="size-4" />
-                <span className="font-semibold">Multiple Items (Series)</span>
-                <span className="rounded-full bg-primary-foreground/20 px-1.5 py-0.2 text-[10px] font-bold">
-                  Clean UX
-                </span>
+                <span className="font-semibold">Multiple Items</span>
               </TabsTrigger>
               <TabsTrigger
                 value="single"
@@ -50,16 +45,13 @@ export function V2AddPanel() {
           </div>
 
           <TabsContent value="multiple" forceMount className="data-[state=inactive]:hidden pt-2">
-            <V2AddMultipleForm />
+            <V2AddMultipleForm category={category} />
           </TabsContent>
 
           <TabsContent value="single" forceMount className="data-[state=inactive]:hidden pt-2">
-            <V2AddSingleForm />
+            <V2AddSingleForm category={category} />
           </TabsContent>
         </Tabs>
-
-        <Separator />
-        <DiscountControl />
       </CardContent>
     </Card>
   );
